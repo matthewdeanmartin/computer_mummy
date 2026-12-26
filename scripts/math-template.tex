@@ -1,0 +1,35 @@
+% Generated from docs/math.md by make math-pdf. Compile twice with pdfLaTeX.
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,longtable,array,calc,xcolor}
+\usepackage[margin=0.95in,top=0.96in,bottom=0.9in,headheight=15pt]{geometry}
+\definecolor{ink}{HTML}{152F47}
+\definecolor{accent}{HTML}{006E70}
+\usepackage[colorlinks=true,urlcolor=accent,linkcolor=accent]{hyperref}
+\hypersetup{pdftitle={$title$}}
+\ifdefined\pdfinfoomitdate
+  \pdfinfoomitdate=1
+  \pdftrailerid{}
+\fi
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\LTpre}{3pt}
+\setlength{\LTpost}{3pt}
+\providecommand{\tightlist}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+\makeatletter
+% Pandoc assigns uncaptioned longtables to the "none" counter.
+\@ifundefined{c@none}{\newcounter{none}}{}
+\def\@oddhead{\sffamily\small\bfseries\color{accent}COMPUTER MUMMY\hfil MODEL NOTES}
+\def\@oddfoot{\sffamily\small\color{ink}$title$\hfil\textbf{\thepage}}
+\makeatother
+\renewcommand{\section}[1]{%
+  \clearpage\refstepcounter{section}\pdfbookmark[1]{#1}{topic.\thesection}%
+  {\sffamily\bfseries\LARGE\color{ink}#1\par}%
+  \vspace{6pt}{\color{accent}\hrule height 1.1pt}\vspace{5pt}}
+\renewcommand{\subsection}[1]{%
+  \par\addvspace{9pt}{\sffamily\bfseries\large\color{accent}#1\par}\nobreak}
+\begin{document}
+$body$
+\end{document}

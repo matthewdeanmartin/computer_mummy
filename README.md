@@ -2,6 +2,8 @@
 
 A Rust CLI for planning when to replace a computer, tracking free space and investigating hardware warnings. The models run offline.
 
+Read the [math notes](docs/math.md), [open the PDF](docs/math.pdf) or download the [standalone LaTeX source](docs/math.tex). The worked example explains why a 7.75-year-old laptop can have about two years of active use left even when its chance of needing a repair looks low.
+
 ```powershell
 cargo build --release
 .\target\release\computer_mummy.exe
@@ -63,6 +65,21 @@ By default parts share the platform age. For the M471A4G43MB1-CTD we cap that ag
 Each part has cumulative hazard `H(t) = p/(1-p) × t^b` before adjusting for machine-specific risk. The age exponent `b` comes from the change in malfunction odds between one year (4.7%) and three years (20.4%) in [SquareTrade's 2009 laptop study, figure 1](https://www.squaretrade.co.uk/htm/pdf/SquareTrade_laptop_reliability_1109.pdf#page=3). We use the ratio of those odds to fit the curve. Applying that shape to individual parts and extending it beyond three years are assumptions.
 
 The model gives the machine a shared, unobserved risk multiplier with a Gamma prior of shape 1 and rate 1. Assuming the installed parts have survived their estimated ages, the posterior rate becomes `R = 1 + sum(H(age))` and the mean multiplier becomes `1/R`. For a future interval, sum the increases in cumulative hazard for the parts of interest to get `D`. The conditional failure probability is `D/(R+D)`. This gives survivors credit while still allowing wear to increase with age. The calculation starts from the same prior every time so opening more shells adds no survival evidence.
+
+## Viewing and rebuilding the math notes
+
+Open `docs/math.pdf` directly or run `make view-math` to use the system PDF viewer. The PDF is included in the repository. Viewing it requires no TeX installation.
+
+Edit [docs/math.md](docs/math.md) for content and [scripts/math-template.tex](scripts/math-template.tex) for layout. Run `make math-pdf` to regenerate both `docs/math.tex` and `docs/math.pdf`. The build uses Python 3, Pandoc 3 and pdfLaTeX from a distribution such as TinyTeX or TeX Live. Put the tools on PATH. On Windows the script also recognizes portable copies under `target/doc-tools/pandoc-*/` and `target/doc-tools/TinyTeX/bin/windows/`. Cargo clean removes these local copies.
+
+Without Make, run these commands from the repository root.
+
+```sh
+python scripts/math_docs.py build
+python scripts/math_docs.py view
+```
+
+To compile the included LaTeX on its own, run `pdflatex math.tex` twice from the `docs` directory. The second pass resolves bookmarks and table widths.
 
 ## When space disappears
 

@@ -1,7 +1,8 @@
 APP=computer_mummy
 CARGO=cargo
+PYTHON=python
 
-.PHONY: help run full refresh json build release test check install-bashrc clean
+.PHONY: help run full refresh json build release test check install-bashrc clean math-pdf view-math
 
 help:
 	@echo "make run      - check live free space"
@@ -12,6 +13,8 @@ help:
 	@echo "make release  - release build"
 	@echo "make test     - run tests"
 	@echo "make check    - fmt + test + cargo check"
+	@echo "make math-pdf - rebuild docs/math.tex and docs/math.pdf"
+	@echo "make view-math - open docs/math.pdf"
 	@echo "make install-bashrc - install the daily report from Git Bash"
 	@echo "make clean    - remove target artifacts"
 
@@ -43,6 +46,12 @@ check:
 
 install-bashrc: release
 	bash scripts/install-bashrc.sh
+
+math-pdf:
+	$(PYTHON) scripts/math_docs.py build
+
+view-math:
+	$(PYTHON) scripts/math_docs.py view
 
 clean:
 	$(CARGO) clean
