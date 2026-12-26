@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "tag": "v0.1.0",
+  "version": "0.1.0",
+  "base_sha": "41e83a801c70a39701665ed1dbe752024e7dff71",
+  "component": "default",
+  "repository": "matthewdeanmartin/computer_mummy",
+  "release_id": null,
+  "tag_sha": "",
+  "changelog": "CHANGELOG.md",
+  "version_files": []
+}
