@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Computer Mummy · A daily memento mori for your PC</title>
+  <meta name="description" content="Estimate when to replace a Windows PC, check SSD health and find missing disk space. A small offline Rust CLI with an optional daily Git Bash report.">
+  <link rel="canonical" href="https://matthewdeanmartin.github.io/computer_mummy/">
+  <meta property="og:title" content="Computer Mummy">
+  <meta property="og:description" content="A daily memento mori for your Windows PC.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://matthewdeanmartin.github.io/computer_mummy/">
+  <link rel="stylesheet" href="site.css">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="42" height="42" alt=""> Computer Mummy</a>
+  <nav aria-label="Main"><a href="#report">Sample</a><a href="guide/">Docs</a><a href="https://github.com/matthewdeanmartin/computer_mummy">GitHub ↗</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <p class="label">Windows x64 &nbsp; / &nbsp; Offline CLI</p>
+      <h1>How long has<br>your PC <em>got?</em></h1>
+      <p class="lead">A daily memento mori for your computer. See when to budget for a replacement, how much space is left and how your SSD is holding up.</p>
+      <div class="actions"><a class="button" href="#install">Get Computer Mummy <span>↓</span></a><a href="#report">See a report</a></div>
+    </div>
+    <img class="art" src="mummy.svg" alt="A bandaged vintage computer with two bright eyes peeking out of its screen" width="520" height="440">
+  </section>
+  <section id="report">
+    <p class="label">A morning in Git Bash</p>
+    <h2>One reading a day.</h2>
+    <p>The first session takes a fresh reading. Later tabs show the saved report straight away. Nothing runs between sessions.</p>
+    <div class="terminal">
+      <div class="bar"><i></i><i></i><i></i> <span>Git Bash &nbsp; ~</span></div>
+      <pre><span class="dim">As of 2026-12-26 08:15</span>
+💀 Computer Mummy
+<strong>Plan for replacement around Dec 2028* · Median time left: 2 years</strong>
+Middle 50% of replacement dates: Oct 2027 to Sep 2030
+Built 2019-03-29 (Lenovo factory record) · Age used for forecast: 7.7 years
+C: 52.0 GiB free of 462.9 GiB · +1.8 GiB free since last run
+E: 195.1 GiB free of 486.8 GiB
+NVMe SMART (C: E:) · 5% endurance used · 0 media errors · no critical warnings
+<span class="dim">* Replacement timing is a planning estimate. Hardware may last longer or fail sooner.</span></pre>
+    </div>
+    <div class="columns">
+      <article><h3>Plan ahead</h3><p>At almost eight years old, this laptop has already outlasted many others. That changes the estimate of how much time remains.</p><a href="guide/math/">Follow the math →</a></article>
+      <article><h3>Check the drive</h3><p>Read supported NVMe wear counters and warnings. A repair can keep the machine going, so the report treats failures separately.</p><a href="guide/diagnostics/">Read the signals →</a></article>
+      <article><h3>Find missing space</h3><p>Spot a sudden drop in free space. Run <code>--space</code> on a directory to find large files. Scans only run when you ask.</p><a href="guide/#command-reference">Explore the CLI →</a></article>
+    </div>
+  </section>
+  <section id="install">
+    <p class="label">Get started &nbsp; / &nbsp; Windows x64</p>
+    <h2>Give your PC a morning ritual.</h2>
+    <p>Extract the ZIP and run <code>computer_mummy.exe</code>. For the daily report, open Git Bash in the extracted folder and run <code>bash scripts/install-bashrc.sh</code>.</p>
+    <div class="actions"><a class="button" href="https://github.com/matthewdeanmartin/computer_mummy/releases">Windows releases <span>↗</span></a><a href="guide/development/">Build from source</a></div>
+  </section>
+</main>
+<footer>Computer Mummy <a href="guide/math.pdf">Math PDF</a><a href="https://github.com/matthewdeanmartin/computer_mummy/blob/main/CONTRIBUTING.md">Contribute</a></footer>
+</body>
+</html>

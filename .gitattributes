@@ -3,3 +3,6 @@
 Makefile text eol=lf
 *.tex text eol=lf
 *.pdf binary
+*.yml text eol=lf
+*.yaml text eol=lf
+*.lock text eol=lf

@@ -1,0 +1,12 @@
+[project]
+name = "computer-mummy-tools"
+version = "0.0.0"
+requires-python = ">=3.13,<3.15"
+dependencies = [
+    "keepachangelog-manager-fork",
+    "zizmor==1.33.1",
+]
+
+[tool.uv.sources]
+# Cargo version files and artifact globs are unreleased as of 6.13.0.
+keepachangelog-manager-fork = { git = "https://github.com/matthewdeanmartin/keepachangelog-manager.git", rev = "0cba78de37760bed4524eebddf67b1093ed08e9c" }

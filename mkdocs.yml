@@ -1,0 +1,25 @@
+site_name: Computer Mummy
+site_description: Windows installation, daily reports and the math behind PC replacement estimates
+repo_url: https://github.com/matthewdeanmartin/computer_mummy
+site_dir: target/pages/guide
+theme:
+  name: readthedocs
+  highlightjs: false
+nav:
+  - User guide: index.md
+  - Reading the estimates: estimates.md
+  - Disk and hardware diagnostics: diagnostics.md
+  - Math and sources: math.md
+  - Build and contribute: development.md
+  - Windows releases: releases.md
+exclude_docs: |
+  requirements.in
+  requirements.txt
+markdown_extensions:
+  - tables
+  - pymdownx.arithmatex:
+      generic: true
+hooks:
+  - scripts/math_html.py
+extra_css:
+  - equations.css

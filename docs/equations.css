@@ -1,0 +1,8 @@
+div.equation {
+  overflow-x: auto;
+  padding: 0.75rem 0;
+  margin-bottom: 1rem;
+}
+.equation math {
+  font-size: 1.08em;
+}

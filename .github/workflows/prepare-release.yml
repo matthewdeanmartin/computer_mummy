@@ -1,0 +1,54 @@
+name: Prepare Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version (X.Y.Z) or auto
+        required: true
+        default: auto
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: prepare-release
+
+jobs:
+  bump:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.bump.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - name: Prepare the changelog, Cargo files and release branch
+        id: bump
+        env:
+          VERSION: ${{ inputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$VERSION" == auto || "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          uv run --project tools --locked kaclm release-bump --version "$VERSION" --base main --no-skip-ci --github-output --yes
+      - name: Link the release pull request form
+        if: steps.bump.outputs.branch != 'main'
+        env:
+          BRANCH: ${{ steps.bump.outputs.branch }}
+        run: |
+          echo "After Windows checks pass, [open a release PR]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$BRANCH?expand=1)." >> "$GITHUB_STEP_SUMMARY"
+  verify:
+    needs: bump
+    # actionlint 1.7.12 requires ./ for local workflows at the caller's commit.
+    uses: ./.github/workflows/windows.yml # zizmor: ignore[self-repository]
+    with:
+      commit: ${{ needs.bump.outputs.sha }}
+      release: true

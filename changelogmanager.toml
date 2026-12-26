@@ -1,0 +1,8 @@
+[versioning]
+scheme = "semver"
+
+[[components]]
+name = "default"
+changelog = "CHANGELOG.md"
+version_files = ["Cargo.toml"]
+artifacts = ["dist/*.zip", "dist/*.sha256"]

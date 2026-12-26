@@ -1,0 +1,41 @@
+# Computer Mummy for Windows
+
+A terminal report for planning your next PC purchase and investigating disk space. Run it on demand or let Git Bash show it once per session. No account, network access or background service is needed to run the program.
+
+## Get started
+
+Download the Windows x64 ZIP and its SHA-256 file from [Releases](https://github.com/matthewdeanmartin/computer_mummy/releases). From PowerShell in the download folder, compare the following hash to the value in the matching `.sha256` file before extracting the ZIP. Check the file name if you have multiple versions.
+
+```powershell
+Get-FileHash .\computer_mummy-*-windows-x86_64.zip -Algorithm SHA256
+```
+
+Open the extracted folder in PowerShell and run `.\computer_mummy.exe --full`. Check the age source and the detected computer type. If you know the purchase date, try `.\computer_mummy.exe --since 2019-06-01`. If there is no published binary yet, [build from source](development.md).
+
+## Git Bash startup
+
+In Git Bash, run `bash scripts/install-bashrc.sh` from the extracted directory or a release build of the repository. The installer copies the executable to `~/.local/bin` and the script to `~/.local/share/computer_mummy`. It adds a guarded line to `~/.bashrc`. Rerun it to upgrade.
+
+The first interactive shell each local calendar day runs the compact report. Later shells display the timestamped snapshot in `~/.cache/computer_mummy/startup.txt` using Bash built-ins. No directory scan runs at startup. For a live reading, run `~/.local/bin/computer_mummy.exe`. Manual readings leave the daily snapshot unchanged. Delete the snapshot to force a fresh report next session.
+
+To disable it, remove the Computer Mummy comment and hook from `~/.bashrc`. To uninstall, also remove the installed executable, its startup script and the Computer Mummy cache. See [local state](diagnostics.md#report-behavior) for the separate Windows history.
+
+## Command reference
+
+| Option | Effect |
+| --- | --- |
+| `--full` or `--details` | Include parts, component risk, history and Windows counters. |
+| `--refresh` | Refresh cached hardware information. Use after a hardware change. |
+| `--since YYYY-MM-DD` | Use a known start date for all parts for this run. |
+| `--kind laptop` or `--kind desktop` | Override platform detection. |
+| `--typical-years N` | Set typical total service life from new, from 1 to 50 years. |
+| `--json` | Return structured results for scripts. |
+| `--no-color` | Suppress ANSI color. The `NO_COLOR` environment variable also works. |
+| `--space DIRECTORY` | Scan logical sizes on demand. May be paired with `--json`. |
+| `--help` | Print usage. |
+
+## Understand the report
+
+- [Reading the estimates](estimates.md) explains what changes the dates and probabilities.
+- [Disk space and hardware diagnostics](diagnostics.md) covers missing space, SSD warnings and saved data.
+- [The math](math.md) works through a laptop example. Download the [PDF](math.pdf) or [LaTeX](math.tex).

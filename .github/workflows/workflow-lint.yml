@@ -1,0 +1,39 @@
+name: Workflow lint
+on:
+  pull_request:
+    paths: ['.github/**', 'tools/**', 'Makefile']
+  push:
+    paths: ['.github/**', 'tools/**', 'Makefile']
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.25.4'
+          cache: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - run: make lint-actions
+      - name: Verify action locks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-actions-lock --pin v0.5.1
+          make actions-lock-verify
+      - name: Audit workflow security
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --project tools --locked zizmor --min-confidence medium .github/workflows

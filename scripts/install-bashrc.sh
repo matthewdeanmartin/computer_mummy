@@ -5,7 +5,11 @@ cd -- "$(dirname -- "$0")/.."
 bin="$HOME/.local/bin"
 share="$HOME/.local/share/computer_mummy"
 mkdir -p "$bin" "$share" "$HOME/.cache/computer_mummy"
-install -m 755 target/release/computer_mummy.exe "$bin/computer_mummy.exe"
+exe=target/release/computer_mummy.exe
+if [[ -f computer_mummy.exe ]]; then
+    exe=computer_mummy.exe
+fi
+install -m 755 "$exe" "$bin/computer_mummy.exe"
 install -m 644 scripts/startup.bash "$share/startup.bash"
 
 hook='[[ $- == *i* && -r ~/.local/share/computer_mummy/startup.bash ]] && source ~/.local/share/computer_mummy/startup.bash || true'

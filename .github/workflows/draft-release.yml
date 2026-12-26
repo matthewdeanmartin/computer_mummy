@@ -1,0 +1,49 @@
+name: Create Draft Release
+on:
+  push:
+    branches: [main]
+    paths: ['.kaclm/releases/*.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: draft-release
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    # actionlint 1.7.12 requires ./ for local workflows at the caller's commit.
+    uses: ./.github/workflows/windows.yml # zizmor: ignore[self-repository]
+    with:
+      commit: ${{ github.sha }}
+      release: true
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-x64
+          path: dist
+      - name: Attach verified assets to the unpublished draft for this commit
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -c -- *.sha256)
+          uv run --project tools --locked kaclm github-release --repository "$GITHUB_REPOSITORY" --pending-only --draft
+          tag="v$VERSION"
+          test "$(gh release view "$tag" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')" = "$GITHUB_SHA"
+          gh release upload "$tag" dist/*.zip dist/*.sha256 --clobber

@@ -1,6 +1,7 @@
 APP=computer_mummy
 CARGO=cargo
 PYTHON=python
+TOOLS=uv run --project tools --locked
 
 .PHONY: help run full refresh json build release test check install-bashrc clean math-pdf view-math
 
@@ -17,6 +18,9 @@ help:
 	@echo "make view-math - open docs/math.pdf"
 	@echo "make install-bashrc - install the daily report from Git Bash"
 	@echo "make clean    - remove target artifacts"
+	@echo "make docs web-test - build the guide and check the product site"
+	@echo "make lint-actions actions-lock-verify - check GitHub Actions"
+	@echo "make changelog-check - validate release configuration and notes"
 
 run:
 	$(CARGO) run --quiet
@@ -55,3 +59,25 @@ view-math:
 
 clean:
 	$(CARGO) clean
+
+.PHONY: docs web-test lint-actions actions-lock actions-lock-verify changelog-check
+
+docs:
+	uv run --no-project --python 3.14 --with-requirements docs/requirements.txt mkdocs build --strict
+
+web-test:
+	$(PYTHON) scripts/check_site.py
+
+lint-actions:
+	go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 $(wildcard .github/workflows/*.yml)
+	$(TOOLS) zizmor --offline --min-confidence medium .github/workflows
+
+actions-lock:
+	gh actions-lock --no-interactive
+
+actions-lock-verify:
+	gh actions-lock --verify
+
+changelog-check:
+	$(TOOLS) kaclm components validate
+	$(TOOLS) kaclm validate
