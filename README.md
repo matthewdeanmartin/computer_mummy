@@ -28,7 +28,14 @@ The same class averages apply across models. We assume one RAM module if invento
 
 ### Estimating age
 
-Use `--since YYYY-MM-DD` for a one-run estimate with a known start date for all parts. Otherwise the model uses the midpoint of CPU launch and BIOS release when those dates are available in order. The offline launch lookup currently covers the [Intel i7-8750H](https://www.intel.com/content/www/us/en/products/sku/134906/intel-core-i78750h-processor-9m-cache-up-to-4-10-ghz/specifications.html) and [i5-8300H](https://www.intel.com/content/www/us/en/products/sku/134876/intel-core-i58300h-processor-8m-cache-up-to-4-00-ghz/specifications.html), both Q2 2018. Other CPUs use the BIOS date. With no usable date, the model starts at age zero.
+The report displays the age used for the forecast and where it came from. The Windows install date has no effect. The first available source wins.
+
+1. `--since YYYY-MM-DD` supplies a known in-service date for this run.
+2. On Lenovo PCs the app reads `MFGDATE` in both registry views of `HKLM\SOFTWARE\Lenovo\MachineInfo`. It checks that the manufacturer is Lenovo and the machine type and model match the firmware. A build date can predate a sale.
+3. The offline lookup uses launch quarter for the [Intel i7-8750H](https://www.intel.com/content/www/us/en/products/sku/134906/intel-core-i78750h-processor-9m-cache-up-to-4-10-ghz/specifications.html) and [i5-8300H](https://www.intel.com/content/www/us/en/products/sku/134876/intel-core-i58300h-processor-8m-cache-up-to-4-00-ghz/specifications.html). For other recognized models it uses the middle of the approximate family introduction year. See [Intel Core generations](https://www.itechtics.com/processor-generations/?upm_export=html) and [AMD Ryzen series](https://www.itechtics.com/amd-processor-generations/). Coverage includes common Core i generations 2–14, Core Ultra series 1–3, and four-digit Ryzen 1000–9000 numbers. A family can be years older than a particular PC.
+4. The BIOS release date is a fallback. Firmware updates can make this underestimate age. With no usable date the model assumes age zero and says so.
+
+The three probabilities are cumulative from the same report date. The five-year figure already includes the first three years. The same baselines apply to machines with different CPUs, so PCs with similar ages and counts of memory modules and supported drives can have very similar results. At older ages the assumed survival effect can even outweigh aging and decrease the modeled risk. The median is especially sensitive to that assumption.
 
 By default parts share the platform age. For the M471A4G43MB1-CTD we cap that age at the time since [Samsung's May 2018 product guide](https://download.semiconductor.samsung.com/resources/product-guide/DDR4_Product_guide_May.18.pdf#page=10). SSD power-on time supplies a lower bound for that drive. Replacements and firmware updates can skew the estimates.
 
@@ -57,7 +64,7 @@ CPU launch dates and RAM datasheets can date a design. They cannot establish whe
 - Each report reads live free space and memory. The compact view flags volumes below 10% free and shows changes of at least 1 GiB since the previous report for the same mount and capacity.
 - `--full` (also `--details`) adds hardware details, visible Windows paging and hibernation files, and the last six observations with local times. The page file figure is file size, not current usage.
 - `--refresh` rebuilds the hardware cache, including a PowerShell probe for Windows wear counters, memory modules and hardware events. A full report also runs this probe on cache miss. Ordinary startup skips PowerShell. [Windows wear counters](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-storagereliabilitycounter#properties) provide a fallback when native SMART readings are missing. Access and device support vary.
-- `--json` emits hardware, current and previous samples with byte counts and Unix timestamps. The `forecast` object replaces the old null `hardware_lifespan_months` field. Its probability arrays use fractions in the order specified by `horizons_years`. Each component includes its source URL. With `--space`, JSON contains the directory scan instead.
+- `--json` emits hardware, current and previous samples with byte counts and Unix timestamps. The `forecast` object includes `as_of`, `through_dates`, and probabilities expressed as fractions in the order specified by `horizons_years`. Each component includes its source URL. With `--space`, JSON contains the directory scan instead.
 - `--no-color` or the `NO_COLOR` environment variable disables ANSI output.
 - On Windows, `%LOCALAPPDATA%\computer_mummy\state.json` holds hardware data for 12 hours and up to 96 report samples. The old `report.json` is ignored. No background monitoring runs between invocations.
 

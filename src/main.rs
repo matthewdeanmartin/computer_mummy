@@ -3,8 +3,9 @@ mod forecast;
 #[cfg(windows)]
 mod nvme;
 mod space;
+mod vintage;
 
-use chrono::{DateTime, Local, NaiveDate, Utc};
+use chrono::{DateTime, Local, Utc};
 use serde::{Deserialize, Serialize};
 use std::{env, fs, io, path::PathBuf, process::ExitCode};
 use sysinfo::{CpuRefreshKind, DiskRefreshKind, Disks, System};
@@ -173,6 +174,7 @@ struct Hardware {
     os: Option<String>,
     cpu: Option<String>,
     physical_cores: Option<usize>,
+    lenovo_mfg_date: Option<String>,
     bios_release: Option<String>,
     windows_installed: Option<String>,
     wear_source: Option<String>,
@@ -227,6 +229,7 @@ impl Hardware {
                 .map(|c| c.brand().trim().to_owned())
                 .filter(|s| !s.is_empty()),
             physical_cores: System::physical_core_count(),
+            lenovo_mfg_date: dates::lenovo_mfg_date(),
             bios_release: dates::read_bios_date().map(|d| d.to_string()),
             windows_installed: dates::read_install_date().map(|d| d.to_string()),
             wear_source: detailed.then(|| WEAR_SOURCE.into()),
@@ -374,22 +377,12 @@ fn timestamp(seconds: i64) -> String {
         .unwrap_or_else(|| "unknown".into())
 }
 
-fn date(value: &Option<String>, full: bool) -> String {
-    value
-        .as_deref()
-        .and_then(|s| s.parse::<NaiveDate>().ok())
-        .map(|d| {
-            d.format(if full { "%Y-%m-%d" } else { "%b %Y" })
-                .to_string()
-        })
-        .unwrap_or_else(|| "unknown".into())
-}
-
 impl Report<'_> {
     fn print(&self, full: bool, color: bool, history: &[Sample]) {
         let hw = self.hardware;
         let now = self.current;
         println!("{}", style("💀 Computer Mummy", "1;35", color));
+        self.forecast.print_age();
         if now.volumes.is_empty() {
             println!("Volume capacity unavailable");
         }
@@ -408,11 +401,6 @@ impl Report<'_> {
                 v.change(self.previous)
             );
         }
-        println!(
-            "BIOS release: {} · Windows installed: {}",
-            date(&hw.bios_release, full),
-            date(&hw.windows_installed, full)
-        );
         #[cfg(windows)]
         for drive in &now.nvme {
             drive.print(full);

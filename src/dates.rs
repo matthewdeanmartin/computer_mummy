@@ -1,6 +1,47 @@
 use chrono::NaiveDate;
 #[cfg(windows)]
 use chrono::{TimeZone, Utc};
+
+#[cfg(windows)]
+pub fn lenovo_mfg_date() -> Option<String> {
+    use winreg::{
+        RegKey,
+        enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY},
+    };
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let bios = hklm.open_subkey(r"HARDWARE\DESCRIPTION\System\BIOS").ok()?;
+    let maker: String = bios.get_value("SystemManufacturer").ok()?;
+    if !maker.trim().eq_ignore_ascii_case("lenovo") {
+        return None;
+    }
+    let product: String = bios.get_value("SystemProductName").ok()?;
+    [KEY_WOW64_32KEY, KEY_WOW64_64KEY]
+        .into_iter()
+        .find_map(|view| {
+            let info = hklm
+                .open_subkey_with_flags(r"SOFTWARE\Lenovo\MachineInfo", KEY_READ | view)
+                .ok()?;
+            let model: String = info.get_value("MTM").ok()?;
+            let raw: String = info.get_value("MFGDATE").ok()?;
+            factory_date(&product, &model, &raw, chrono::Local::now().date_naive())
+                .map(|d| d.to_string())
+        })
+}
+
+#[cfg(not(windows))]
+pub fn lenovo_mfg_date() -> Option<String> {
+    None
+}
+
+#[cfg(any(windows, test))]
+fn factory_date(product: &str, model: &str, raw: &str, today: NaiveDate) -> Option<NaiveDate> {
+    if model.trim().is_empty() || !model.trim().eq_ignore_ascii_case(product.trim()) {
+        return None;
+    }
+    let date = NaiveDate::parse_from_str(raw.trim(), "%m-%d-%Y").ok()?;
+    (date <= today && date >= NaiveDate::from_ymd_opt(1981, 1, 1)?).then_some(date)
+}
+
 #[cfg(windows)]
 pub fn read_bios_date() -> Option<NaiveDate> {
     use winreg::RegKey;
@@ -61,6 +102,23 @@ fn parse_date(raw: &str) -> Option<NaiveDate> {
     }
 
     None
+}
+
+#[test]
+fn factory_date_requires_matching_model_and_plausible_date() {
+    let today = NaiveDate::from_ymd_opt(2026, 12, 26).unwrap();
+    assert_eq!(
+        factory_date("A", "a ", "04-23-2019", today),
+        NaiveDate::from_ymd_opt(2019, 4, 23)
+    );
+    for (model, raw) in [
+        ("B", "04-23-2019"),
+        ("A", "02-29-2019"),
+        ("A", "01-01-2099"),
+        ("A", "01-01-1900"),
+    ] {
+        assert_eq!(factory_date("A", model, raw, today), None);
+    }
 }
 
 #[test]
