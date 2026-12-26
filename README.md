@@ -1,19 +1,38 @@
 # Computer Mummy
 
-A Rust CLI for checking free space, investigating sudden drops on Windows and estimating the risk of a hardware failure. The forecast runs offline.
+A Rust CLI for planning when to replace a computer, tracking free space and investigating hardware warnings. The models run offline.
 
 ```powershell
 cargo build --release
 .\target\release\computer_mummy.exe
 .\target\release\computer_mummy.exe --refresh --full --no-color
 .\target\release\computer_mummy.exe --full --since 2019-06-01
+.\target\release\computer_mummy.exe --kind laptop --typical-years 7
 .\target\release\computer_mummy.exe --space "$env:LOCALAPPDATA"
 .\target\release\computer_mummy.exe --space C:\ --json
 ```
 
-## Reading the forecast
+## When to budget for a new computer
 
-The daily report estimates the chance that at least one covered part will fail within one, three and five years from the snapshot. The median is when the model reaches a 50% chance of the first failure. A repairable failure counts. This excludes the display, battery, cooling system, accidents and software. Use `--full` to see each part, the age estimate, its baseline and the survival adjustment.
+The headline gives the median time until a computer of this age and type leaves active service. Half of modeled replacements come earlier and half later. The range covers the middle 50% of modeled dates. Its early end can help you decide when to have money set aside. An upgrade can happen while the machine still works, and a repair can keep it in use.
+
+For example, the default laptop model gives a new machine five years. At age 7.75 years it gives about two more years, with a middle range of roughly 10 to 45 months. The estimate updates as the computer stays in use. The dates are rounded to the nearest month.
+
+- Windows reports the platform role. If detection fails, the app assumes a laptop and says so in `--full`. Use `--kind desktop` or `--kind laptop` to override it for one run.
+- Use `--since YYYY-MM-DD` for the start of service. Without a usable age the app asks for that date and skips replacement planning.
+- Use `--typical-years 7` if you usually keep **new** computers seven years. This changes the population median for one run, leaving the component risk estimates alone.
+
+### Evidence and assumptions
+
+The [European Commission JRC review, pages 21–22](https://publications.jrc.ec.europa.eu/repository/bitstream/JRC105156/20180115_-_jrc_technical_report_online_v02.pdf#page=21) reports typical use of five years for notebooks and six for desktops. It also reports a five-year notebook median from a [Swiss service-life study](https://doi.org/10.1111/jiec.12551). We use five and six years as model medians. The desktop value is an assumption based on typical life.
+
+We borrow only the Weibull shape parameters from the residential computer rows in [EPA's 2016 methodology review, table 6](https://www.epa.gov/sites/default/files/2016-12/documents/electronic_products_generation_and_recycling_methodology_review_508.pdf#page=12). Those curves include storage and reuse, so transferring their shapes to active use is a rough approximation. Their original time scales are discarded. The model uses shape 1.7 for laptops and 2.1 for desktops.
+
+For median life from new `m`, shape `k` and current age `a`, the [replacement model](src/replacement.rs) uses survival `S(t) = 2^(-(t/m)^k)`. It finds the remaining time `r` at each percentile `p` by solving `S(a+r)/S(a) = 1-p`. This accounts for the machine having stayed in use to its current age. The resulting dates are planning estimates with low confidence, particularly for very old equipment. They do not measure your workload, performance expectations, or repair costs.
+
+## Separate component risk estimates
+
+`--full` estimates the chance that at least one covered part will fail within one, three and five years of the snapshot. A repairable failure counts. The model excludes the display, battery, cooling system, accidents and software. The earlier long-term extrapolation to first component failure has been removed. Component risks do not set the replacement date.
 
 The [offline model](src/forecast.rs) uses these population figures as rough first-year probabilities. Puget reports field failures among components sold, with varying follow-up. Treating those percentages as one-year probabilities is an assumption. Backblaze reports failures per drive-year, which we approximate as a one-year probability.
 
@@ -35,13 +54,13 @@ The report displays the age used for the forecast and where it came from. The Wi
 3. The offline lookup uses launch quarter for the [Intel i7-8750H](https://www.intel.com/content/www/us/en/products/sku/134906/intel-core-i78750h-processor-9m-cache-up-to-4-10-ghz/specifications.html) and [i5-8300H](https://www.intel.com/content/www/us/en/products/sku/134876/intel-core-i58300h-processor-8m-cache-up-to-4-00-ghz/specifications.html). For other recognized models it uses the middle of the approximate family introduction year. See [Intel Core generations](https://www.itechtics.com/processor-generations/?upm_export=html) and [AMD Ryzen series](https://www.itechtics.com/amd-processor-generations/). Coverage includes common Core i generations 2–14, Core Ultra series 1–3, and four-digit Ryzen 1000–9000 numbers. A family can be years older than a particular PC.
 4. The BIOS release date is a fallback. Firmware updates can make this underestimate age. With no usable date the model assumes age zero and says so.
 
-The three probabilities are cumulative from the same report date. The five-year figure already includes the first three years. The same baselines apply to machines with different CPUs, so PCs with similar ages and counts of memory modules and supported drives can have very similar results. At older ages the assumed survival effect can even outweigh aging and decrease the modeled risk. The median is especially sensitive to that assumption.
+The three probabilities are cumulative from the same report date. The five-year figure already includes the first three years. The same baselines apply to machines with different CPUs, so PCs with similar ages and counts of memory modules and supported drives can have very similar results. At older ages the assumed survival effect can even outweigh aging and decrease the modeled component risk.
 
 By default parts share the platform age. For the M471A4G43MB1-CTD we cap that age at the time since [Samsung's May 2018 product guide](https://download.semiconductor.samsung.com/resources/product-guide/DDR4_Product_guide_May.18.pdf#page=10). SSD power-on time supplies a lower bound for that drive. Replacements and firmware updates can skew the estimates.
 
 ### How survival changes the odds
 
-Each part has cumulative hazard `H(t) = p/(1-p) × t^b` before adjusting for machine-specific risk. The age exponent `b` comes from the change in malfunction odds between one year (4.7%) and three years (20.4%) in [SquareTrade's 2009 laptop study, figure 1](https://www.squaretrade.co.uk/htm/pdf/SquareTrade_laptop_reliability_1109.pdf#page=3). We use the ratio of those odds to fit the curve. Applying that shape to individual parts and extending it beyond three years are assumptions. The long-range median is especially uncertain.
+Each part has cumulative hazard `H(t) = p/(1-p) × t^b` before adjusting for machine-specific risk. The age exponent `b` comes from the change in malfunction odds between one year (4.7%) and three years (20.4%) in [SquareTrade's 2009 laptop study, figure 1](https://www.squaretrade.co.uk/htm/pdf/SquareTrade_laptop_reliability_1109.pdf#page=3). We use the ratio of those odds to fit the curve. Applying that shape to individual parts and extending it beyond three years are assumptions.
 
 The model gives the machine a shared, unobserved risk multiplier with a Gamma prior of shape 1 and rate 1. Assuming the installed parts have survived their estimated ages, the posterior rate becomes `R = 1 + sum(H(age))` and the mean multiplier becomes `1/R`. For a future interval, sum the increases in cumulative hazard for the parts of interest to get `D`. The conditional failure probability is `D/(R+D)`. This gives survivors credit while still allowing wear to increase with age. The calculation starts from the same prior every time so opening more shells adds no survival evidence.
 
@@ -64,7 +83,7 @@ CPU launch dates and RAM datasheets can date a design. They cannot establish whe
 - Each report reads live free space and memory. The compact view flags volumes below 10% free and shows changes of at least 1 GiB since the previous report for the same mount and capacity.
 - `--full` (also `--details`) adds hardware details, visible Windows paging and hibernation files, and the last six observations with local times. The page file figure is file size, not current usage.
 - `--refresh` rebuilds the hardware cache, including a PowerShell probe for Windows wear counters, memory modules and hardware events. A full report also runs this probe on cache miss. Ordinary startup skips PowerShell. [Windows wear counters](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-storagereliabilitycounter#properties) provide a fallback when native SMART readings are missing. Access and device support vary.
-- `--json` emits hardware, current and previous samples with byte counts and Unix timestamps. The `forecast` object includes `as_of`, `through_dates`, and probabilities expressed as fractions in the order specified by `horizons_years`. Each component includes its source URL. With `--space`, JSON contains the directory scan instead.
+- `--json` includes `replacement.median_years_remaining`, the 25th and 75th percentiles, and calendar months. The whole `replacement` object is null if the machine's age is missing. The separate `forecast` object has component probabilities in the order specified by `horizons_years` and source URLs. The obsolete `forecast.median_years_to_first_failure` field has been removed. With `--space`, JSON contains the directory scan instead.
 - `--no-color` or the `NO_COLOR` environment variable disables ANSI output.
 - On Windows, `%LOCALAPPDATA%\computer_mummy\state.json` holds hardware data for 12 hours and up to 96 report samples. The old `report.json` is ignored. No background monitoring runs between invocations.
 

@@ -5,7 +5,8 @@ use chrono::{Months, NaiveDate};
 use serde::Serialize;
 use std::io;
 
-const NOTE: &str = "* Rough estimates from other fleets and assumed ages. No warranty.";
+const NOTE: &str =
+    "* Replacement timing is a planning estimate. Hardware may last longer or fail sooner.";
 const HORIZONS: [f64; 3] = [1., 3., 5.];
 
 #[derive(Clone, Copy, Serialize)]
@@ -68,14 +69,14 @@ pub struct Forecast {
     through_dates: [String; 3],
     horizons_years: [f64; 3],
     any_failure_probability: [f64; 3],
-    median_years_to_first_failure: f64,
+    pub age_years: Option<f64>,
     components: Vec<Part>,
     age_basis: String,
     shape: f64,
     posterior_mean_frailty: f64,
-    alerts: Vec<String>,
+    pub alerts: Vec<String>,
     confidence: &'static str,
-    note: &'static str,
+    pub note: &'static str,
 }
 
 fn odds(p: f64) -> f64 {
@@ -108,25 +109,12 @@ fn fit(mut parts: Vec<Part>, age_basis: String, alerts: Vec<String>, today: Naiv
                 .sum(),
         )
     };
-    let mut hi = 1.;
-    while combined(hi) < 0.5 {
-        hi *= 2.;
-    }
-    let mut lo = 0.;
-    for _ in 0..48 {
-        let mid = (lo + hi) * 0.5;
-        if combined(mid) < 0.5 {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
     Forecast {
         as_of: today.to_string(),
         through_dates: HORIZONS.map(|years| (today + Months::new(12 * years as u32)).to_string()),
         horizons_years: HORIZONS,
         any_failure_probability: HORIZONS.map(combined),
-        median_years_to_first_failure: hi,
+        age_years: Some(parts[0].age_years),
         components: parts,
         age_basis,
         shape,
@@ -154,18 +142,18 @@ fn platform_age(
     manufactured: Option<&str>,
     since: Option<NaiveDate>,
     today: NaiveDate,
-) -> (f64, String) {
+) -> Option<(f64, String)> {
     if let Some(date) = since {
-        return (
+        return Some((
             years(date, today),
             format!("In service since {date} (--since)"),
-        );
+        ));
     }
     if let Some(built) = manufactured.and_then(|s| service_date(s, today).ok()) {
-        return (
+        return Some((
             years(built, today),
             format!("Built {built} (Lenovo factory record)"),
-        );
+        ));
     }
     let bios = bios
         .and_then(|s| s.parse::<NaiveDate>().ok())
@@ -173,15 +161,14 @@ fn platform_age(
     if let Some((launch, source)) = cpu.and_then(super::vintage::lookup)
         && launch <= today
     {
-        return (years(launch, today), source);
+        return Some((years(launch, today), source));
     }
-    match bios {
-        Some(date) => (
+    bios.map(|date| {
+        (
             years(date, today),
             format!("Age proxy from BIOS release ({date})"),
-        ),
-        None => (0., "No build date found, using first-year rates".into()),
-    }
+        )
+    })
 }
 
 pub fn estimate(
@@ -191,13 +178,16 @@ pub fn estimate(
     since: Option<NaiveDate>,
     today: NaiveDate,
 ) -> Forecast {
-    let (age, basis) = platform_age(
+    let platform = platform_age(
         hw.cpu.as_deref(),
         hw.bios_release.as_deref(),
         hw.lenovo_mfg_date.as_deref(),
         since,
         today,
     );
+    let known_age = platform.is_some();
+    let (age, basis) =
+        platform.unwrap_or_else(|| (0., "No age evidence, using first-year rates".into()));
     let mut parts = vec![Part::new("Board", age, BOARD), Part::new("CPU", age, CPU)];
     let mut alerts = vec![];
     let modules = hw.memory_modules.as_deref().unwrap_or_default();
@@ -260,7 +250,9 @@ pub fn estimate(
     }
     #[cfg(not(windows))]
     let _ = (current, history);
-    fit(parts, basis, alerts, today)
+    let mut forecast = fit(parts, basis, alerts, today);
+    forecast.age_years = known_age.then_some(age);
+    forecast
 }
 
 impl Forecast {
@@ -271,34 +263,29 @@ impl Forecast {
         );
     }
 
-    pub fn print(&self, full: bool) {
-        for alert in &self.alerts {
-            println!("! {alert}");
-        }
-        if full {
-            println!("\nEstimated chance of failure* · low confidence");
-            println!("Component     Age       1 yr    3 yr    5 yr   Baseline");
-            for part in &self.components {
-                let [one, three, five] = part.failure_probability.map(|v| 100. * v);
-                println!(
-                    "{:<11} {:>4.1} y  {:>6.1}% {:>6.1}% {:>6.1}%   {:.2}% {}",
-                    part.name,
-                    part.age_years,
-                    one,
-                    three,
-                    five,
-                    part.baseline.assumed_first_year_probability * 100.,
-                    part.baseline.source
-                );
-            }
-            if self.components.iter().any(|p| p.name == "RAM") {
-                println!("No RAM inventory. Assuming one module.");
-            }
+    pub fn print_details(&self) {
+        println!("\nEstimated chance of failure* · low confidence");
+        println!("Component     Age       1 yr    3 yr    5 yr   Baseline");
+        for part in &self.components {
+            let [one, three, five] = part.failure_probability.map(|v| 100. * v);
             println!(
-                "Surviving to today lowers the model's expected failure rate by {:.0}% at this age.",
-                100. * (1. - self.posterior_mean_frailty)
+                "{:<11} {:>4.1} y  {:>6.1}% {:>6.1}% {:>6.1}%   {:.2}% {}",
+                part.name,
+                part.age_years,
+                one,
+                three,
+                five,
+                part.baseline.assumed_first_year_probability * 100.,
+                part.baseline.source
             );
         }
+        if self.components.iter().any(|p| p.name == "RAM") {
+            println!("No RAM inventory. Assuming one module.");
+        }
+        println!(
+            "Surviving to today lowers the model's expected failure rate by {:.0}% at this age.",
+            100. * (1. - self.posterior_mean_frailty)
+        );
         let [one, three, five] = self.any_failure_probability.map(|v| 100. * v);
         let coverage = if self.components.iter().any(|p| p.name.starts_with("SSD ")) {
             "board, CPU, RAM or SSD"
@@ -309,16 +296,10 @@ impl Forecast {
         println!(
             "  {one:.1}% within the next year · {three:.1}% within 3 years · {five:.1}% within 5 years"
         );
-        if full {
-            let [y1, y3, y5] = &self.through_dates;
-            println!(
-                "All three periods start {} and end {y1}, {y3} and {y5}.",
-                self.as_of
-            );
-        }
+        let [y1, y3, y5] = &self.through_dates;
         println!(
-            "Median time to first failure* · ~{:.1} years from today",
-            self.median_years_to_first_failure
+            "All three periods start {} and end {y1}, {y3} and {y5}.",
+            self.as_of
         );
         println!("{}", self.note);
     }
@@ -366,10 +347,6 @@ mod tests {
         for (t, risk) in HORIZONS.into_iter().zip(report.any_failure_probability) {
             close(risk, 1. - cohort_survival(age + t) / cohort_survival(age));
         }
-        close(
-            cohort_survival(age + report.median_years_to_first_failure) / cohort_survival(age),
-            0.5,
-        );
         assert!(report.posterior_mean_frailty < 1.);
         let increment = odds(0.01) * ((age + 1.).powf(shape) - age.powf(shape));
         assert!(report.any_failure_probability[0] < increment / (1. + increment));
@@ -442,16 +419,18 @@ mod tests {
         let now = NaiveDate::from_ymd_opt(2026, 12, 26).unwrap();
         let cpu = Some("Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz");
         let bios = Some("2020-11-12");
-        let age = platform_age(cpu, bios, None, None, now).0;
+        let age = platform_age(cpu, bios, None, None, now).unwrap().0;
         assert!((8.5..8.7).contains(&age));
         assert!(service_date("2026-12-27", now).is_err());
         assert!(service_date("2025-02-29", now).is_err());
         let since = service_date("2024-12-26", now).unwrap();
         close(
-            platform_age(cpu, bios, Some("2019-04-23"), Some(since), now).0,
+            platform_age(cpu, bios, Some("2019-04-23"), Some(since), now)
+                .unwrap()
+                .0,
             730. / 365.2425,
         );
-        close(platform_age(None, None, None, None, now).0, 0.);
+        assert!(platform_age(None, None, None, None, now).is_none());
     }
 
     #[test]
@@ -463,7 +442,8 @@ mod tests {
                 Some("2019-04-23"),
                 None,
                 now,
-            );
+            )
+            .unwrap();
             fit(vec![Part::new("Board", age, BOARD)], basis, vec![], now)
         };
         let original = forecast(today(), "2020-11-12");

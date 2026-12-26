@@ -2,6 +2,7 @@ mod dates;
 mod forecast;
 #[cfg(windows)]
 mod nvme;
+mod replacement;
 mod space;
 mod vintage;
 
@@ -16,11 +17,15 @@ const HISTORY_LIMIT: usize = 96;
 const WEAR_SOURCE: &str = "Windows MSFT_StorageReliabilityCounter.Wear";
 const HELP: &str = "Computer Mummy
   computer_mummy [--full | --details] [--refresh] [--no-color] [--json] [--since YYYY-MM-DD]
+                 [--kind laptop|desktop] [--typical-years N]
   computer_mummy --space DIRECTORY [--json]
 
-Free space, RAM and supported NVMe SMART readings are live. --full adds details and recent samples.
+The headline estimates time to replacement. --full also shows component failure risks.
+Free space, RAM and supported NVMe SMART readings are live.
 --refresh probes hardware including Windows wear counters (cached for 12 hours).
 --since sets the machine's in-service date for this forecast only.
+--kind overrides Windows platform detection for this run.
+--typical-years sets the median total time you keep a new machine, in years.
 --space ranks directory entries and large files by logical size. It can take minutes.";
 
 fn main() -> ExitCode {
@@ -38,6 +43,9 @@ fn run() -> io::Result<()> {
     let mut color = env::var_os("NO_COLOR").is_none();
     let mut root = None;
     let mut since = None;
+    let mut kind = None;
+    let mut typical = None;
+    let today = Local::now().date_naive();
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -48,8 +56,14 @@ fn run() -> io::Result<()> {
             "--since" if since.is_none() => {
                 since = Some(forecast::service_date(
                     &args.next().unwrap_or_default(),
-                    Local::now().date_naive(),
+                    today,
                 )?);
+            }
+            "--kind" if kind.is_none() => {
+                kind = Some(replacement::Kind::parse(&args.next().unwrap_or_default())?);
+            }
+            "--typical-years" if typical.is_none() => {
+                typical = Some(replacement::typical(&args.next().unwrap_or_default())?);
             }
             "--space" if root.is_none() => {
                 let path = args
@@ -78,9 +92,9 @@ fn run() -> io::Result<()> {
         }
     }
     if let Some(path) = root {
-        if full || refresh || since.is_some() {
+        if full || refresh || since.is_some() || kind.is_some() || typical.is_some() {
             return Err(io::Error::other(
-                "use --space separately from --full, --since and --refresh",
+                "use --space separately from hardware and forecast options",
             ));
         }
         let scan = space::scan(&path)?;
@@ -122,15 +136,12 @@ fn run() -> io::Result<()> {
         .history
         .retain(|sample| sample.generated_at <= current.generated_at);
     let hardware = state.hardware.as_ref().unwrap();
-    let forecast = forecast::estimate(
-        hardware,
-        &current,
-        &state.history,
-        since,
-        Local::now().date_naive(),
-    );
+    let forecast = forecast::estimate(hardware, &current, &state.history, since, today);
     let report = Report {
         hardware,
+        replacement: forecast
+            .age_years
+            .map(|age| replacement::Plan::new(today, age, kind, typical)),
         forecast,
         current: &current,
         previous: state.history.last(),
@@ -358,6 +369,7 @@ impl Volume {
 #[derive(Serialize)]
 struct Report<'a> {
     hardware: &'a Hardware,
+    replacement: Option<replacement::Plan>,
     forecast: forecast::Forecast,
     current: &'a Sample,
     previous: Option<&'a Sample>,
@@ -382,7 +394,17 @@ impl Report<'_> {
         let hw = self.hardware;
         let now = self.current;
         println!("{}", style("💀 Computer Mummy", "1;35", color));
-        self.forecast.print_age();
+        for alert in &self.forecast.alerts {
+            println!("! {alert}");
+        }
+        if let Some(plan) = &self.replacement {
+            plan.print(full);
+            self.forecast.print_age();
+        } else {
+            println!(
+                "Use --since YYYY-MM-DD to estimate a replacement date from the purchase date."
+            );
+        }
         if now.volumes.is_empty() {
             println!("Volume capacity unavailable");
         }
@@ -425,7 +447,7 @@ impl Report<'_> {
             );
         }
         if !full {
-            self.forecast.print(false);
+            println!("{}", self.forecast.note);
             return;
         }
         println!(
@@ -480,7 +502,7 @@ impl Report<'_> {
             }
             println!("  {:.1} RAM used", gib(sample.ram_used_bytes));
         }
-        self.forecast.print(true);
+        self.forecast.print_details();
     }
 }
 
