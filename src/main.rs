@@ -1,4 +1,5 @@
 mod dates;
+mod forecast;
 #[cfg(windows)]
 mod nvme;
 mod space;
@@ -13,11 +14,12 @@ const CACHE_SECONDS: i64 = 12 * 3600;
 const HISTORY_LIMIT: usize = 96;
 const WEAR_SOURCE: &str = "Windows MSFT_StorageReliabilityCounter.Wear";
 const HELP: &str = "Computer Mummy
-  computer_mummy [--full | --details] [--refresh] [--no-color] [--json]
+  computer_mummy [--full | --details] [--refresh] [--no-color] [--json] [--since YYYY-MM-DD]
   computer_mummy --space DIRECTORY [--json]
 
 Free space, RAM and supported NVMe SMART readings are live. --full adds details and recent samples.
 --refresh probes hardware including Windows wear counters (cached for 12 hours).
+--since sets the machine's in-service date for this forecast only.
 --space ranks directory entries and large files by logical size. It can take minutes.";
 
 fn main() -> ExitCode {
@@ -34,6 +36,7 @@ fn run() -> io::Result<()> {
     let (mut refresh, mut full, mut json) = (false, false, false);
     let mut color = env::var_os("NO_COLOR").is_none();
     let mut root = None;
+    let mut since = None;
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -41,6 +44,12 @@ fn run() -> io::Result<()> {
             "--json" => json = true,
             "--full" | "--details" => full = true,
             "--no-color" => color = false,
+            "--since" if since.is_none() => {
+                since = Some(forecast::service_date(
+                    &args.next().unwrap_or_default(),
+                    Local::now().date_naive(),
+                )?);
+            }
             "--space" if root.is_none() => {
                 let path = args
                     .next()
@@ -68,9 +77,9 @@ fn run() -> io::Result<()> {
         }
     }
     if let Some(path) = root {
-        if full || refresh {
+        if full || refresh || since.is_some() {
             return Err(io::Error::other(
-                "use --space separately from --full and --refresh",
+                "use --space separately from --full, --since and --refresh",
             ));
         }
         let scan = space::scan(&path)?;
@@ -91,18 +100,37 @@ fn run() -> io::Result<()> {
     let now = Utc::now().timestamp();
     if refresh
         || !state.hardware.as_ref().is_some_and(|h| {
-            fresh(h.generated_at, now) && (!full || !cfg!(windows) || h.memory_modules.is_some())
+            fresh(h.generated_at, now) && (!full || !cfg!(windows) || h.wear_source.is_some())
         })
     {
-        state.hardware = Some(Hardware::probe(refresh || full));
+        let mut hardware = Hardware::probe(refresh || full);
+        // Keep the last known DIMM inventory for the cheap daily report. A
+        // subsequent --full still runs diagnostics because wear_source is absent.
+        if !refresh
+            && !full
+            && let Some(old) = state.hardware.take()
+            && old.cpu == hardware.cpu
+            && old.host_name == hardware.host_name
+        {
+            hardware.memory_modules = old.memory_modules;
+        }
+        state.hardware = Some(hardware);
     }
     let current = Sample::measure();
     state
         .history
         .retain(|sample| sample.generated_at <= current.generated_at);
+    let hardware = state.hardware.as_ref().unwrap();
+    let forecast = forecast::estimate(
+        hardware,
+        &current,
+        &state.history,
+        since,
+        Local::now().date_naive(),
+    );
     let report = Report {
-        hardware: state.hardware.as_ref().unwrap(),
-        hardware_lifespan_months: None,
+        hardware,
+        forecast,
         current: &current,
         previous: state.history.last(),
     };
@@ -327,7 +355,7 @@ impl Volume {
 #[derive(Serialize)]
 struct Report<'a> {
     hardware: &'a Hardware,
-    hardware_lifespan_months: Option<u32>,
+    forecast: forecast::Forecast,
     current: &'a Sample,
     previous: Option<&'a Sample>,
 }
@@ -409,6 +437,7 @@ impl Report<'_> {
             );
         }
         if !full {
+            self.forecast.print(false);
             return;
         }
         println!(
@@ -463,6 +492,7 @@ impl Report<'_> {
             }
             println!("  {:.1} RAM used", gib(sample.ram_used_bytes));
         }
+        self.forecast.print(true);
     }
 }
 

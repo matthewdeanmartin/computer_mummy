@@ -13,21 +13,21 @@ use windows_sys::Win32::{
 #[derive(Serialize, Deserialize)]
 pub struct Drive {
     pub number: u32,
-    model: String,
+    pub(crate) model: String,
     volumes: Vec<String>,
-    smart: Smart,
+    pub(crate) smart: Smart,
 }
 
 #[derive(Serialize, Deserialize)]
-struct Smart {
-    endurance_used_percent: u8,
-    available_spare_percent: u8,
-    spare_threshold_percent: u8,
-    critical_warning: u8,
+pub(crate) struct Smart {
+    pub(crate) endurance_used_percent: u8,
+    pub(crate) available_spare_percent: u8,
+    pub(crate) spare_threshold_percent: u8,
+    pub(crate) critical_warning: u8,
     temperature_c: Option<i32>,
     data_units_written: u128,
-    power_on_hours: u128,
-    media_errors: u128,
+    pub(crate) power_on_hours: u128,
+    pub(crate) media_errors: u128,
 }
 
 impl Drive {
