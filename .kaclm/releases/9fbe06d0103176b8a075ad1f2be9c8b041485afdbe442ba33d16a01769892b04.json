@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "tag": "v0.2.0",
+  "version": "0.2.0",
+  "base_sha": "9ae76aa0d45c938c4be0092deeaabe1713829955",
+  "component": "default",
+  "repository": "matthewdeanmartin/computer_mummy",
+  "release_id": null,
+  "tag_sha": "",
+  "changelog": "CHANGELOG.md",
+  "version_files": [
+    "Cargo.toml",
+    "Cargo.lock"
+  ]
+}
