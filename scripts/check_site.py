@@ -2,6 +2,7 @@
 
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import shutil
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
@@ -68,6 +69,8 @@ def main():
     math = (OUT / "guide/math/index.html").read_text(encoding="utf-8")
     if "<math " not in math or "arithmatex" in math or "<merror" in math:
         raise ValueError("Check the MathML in the guide")
+    for equation in re.findall(r"<math .*?</math>", math, flags=re.S):
+        ElementTree.fromstring(equation)
     print(f"Checked and staged the site in {OUT}")
 
 

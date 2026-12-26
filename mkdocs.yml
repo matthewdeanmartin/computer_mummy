@@ -1,6 +1,7 @@
 site_name: Computer Mummy
 site_description: Windows installation, daily reports and the math behind PC replacement estimates
 repo_url: https://github.com/matthewdeanmartin/computer_mummy
+edit_uri: edit/main/docs/
 site_dir: target/pages/guide
 theme:
   name: readthedocs

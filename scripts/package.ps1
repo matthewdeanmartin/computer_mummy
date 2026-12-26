@@ -9,7 +9,12 @@ if ((rustc -vV) -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Use Window
 # Stage only the portable executable, user instructions and Git Bash integration.
 $stage = New-Item -ItemType Directory -Path "target/package-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path "$stage/scripts" | Out-Null
-Copy-Item 'target/release/computer_mummy.exe','README.md' -Destination $stage
+Copy-Item 'target/release/computer_mummy.exe' -Destination $stage
+# The ZIP does not include the repository's docs tree.
+$source = "https://github.com/matthewdeanmartin/computer_mummy/blob/v$version/"
+$readme = Get-Content README.md -Raw -Encoding utf8
+$readme.Replace('](docs/', "](" + $source + 'docs/').Replace('](CONTRIBUTING.md)', "](" + $source + 'CONTRIBUTING.md)') |
+    Set-Content "$stage/README.md" -Encoding utf8
 Copy-Item 'scripts/install-bashrc.sh','scripts/startup.bash' -Destination "$stage/scripts"
 & "$stage/computer_mummy.exe" --help
 if ($LASTEXITCODE -ne 0) { throw 'The packaged executable failed to start' }

@@ -5,8 +5,11 @@ root=$(mktemp -d)
 export HOME="$root/test home"
 mkdir -p "$HOME"
 (cd dist && sha256sum -c -- *.sha256)
-unzip -q dist/*.zip -d "$root/app"
+mkdir "$root/app"
+# Use Windows bsdtar. The tar bundled with Git Bash only supports tar archives.
+"$WINDIR/System32/tar.exe" -xf dist/*.zip -C "$root/app"
 cd "$root/app"
+grep -q 'github.com/matthewdeanmartin/computer_mummy/blob/v.*/docs/index.md' README.md
 ./computer_mummy.exe --help | grep -F -- '--space DIRECTORY'
 bash scripts/install-bashrc.sh
 bash scripts/install-bashrc.sh
