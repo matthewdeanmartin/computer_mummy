@@ -16,7 +16,17 @@ Open the extracted folder in PowerShell and run `.\computer_mummy.exe` for Dashb
 
 In Git Bash, run `bash scripts/install-bashrc.sh` from the extracted directory or a release build of the repository. The installer copies the executable to `~/.local/bin` and the script to `~/.local/share/computer_mummy`. It adds a guarded line to `~/.bashrc`. Rerun it to upgrade.
 
-The first interactive shell each local calendar day runs Dashboard. Later shells display the timestamped snapshot in `~/.cache/computer_mummy/dashboard.txt` using Bash built-ins. Set `NO_COLOR` before the hook to suppress color. No directory scan runs at startup. For a live reading, run `~/.local/bin/computer_mummy.exe`. Manual readings leave the daily snapshot unchanged. Delete the snapshot to force a fresh report next session.
+The first interactive shell each local calendar day shows Dashboard. Later shells read a single line from `~/.cache/computer_mummy/dashboard.txt` using Bash built-ins. The time on that line is when the reading was taken. Hardware alerts and low space come first. The summary fits within 120 characters and may wrap in a narrow terminal.
+
+To show Dashboard once a day and keep later tabs silent, put this line **before** the Computer Mummy hook in `~/.bashrc`.
+
+```bash
+COMPUTER_MUMMY_SHOW_SUMMARY=0
+```
+
+Remove the setting or change it to `1` to restore the one-line summary. Set `NO_COLOR=1` before the hook to suppress color. Both settings take effect in the next shell without a new probe.
+
+No directory scan runs at startup. For live data, run `~/.local/bin/computer_mummy.exe` or use `--one-line` for a short reading. Manual readings leave the daily snapshot unchanged. Delete the snapshot to force a fresh Dashboard next session.
 
 To disable it, remove the Computer Mummy comment and hook from `~/.bashrc`. To uninstall, also remove the installed executable, its startup script and the Computer Mummy cache. See [local state](diagnostics.md#report-behavior) for the separate Windows history.
 
@@ -40,6 +50,7 @@ The bars show the **free** share of each volume. LOW means under 10% free. A das
 | --- | --- |
 | `--demo [STYLE]` | Preview one or all summaries using sample data. |
 | `--compact` | Show the original short report. |
+| `--one-line` | Take a fresh reading and show one line of up to 120 characters. |
 | `--version` or `-V` | Print the installed version. |
 | `--layout STYLE` | Pick a live summary by name or number. Use separately from `--full`, `--json` and `--space`. |
 | `--full` or `--details` | Include parts, component risk, history and Windows counters. |

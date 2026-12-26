@@ -21,15 +21,31 @@ cmp computer_mummy.exe "$HOME/.local/bin/computer_mummy.exe"
 cat > "$HOME/.local/bin/computer_mummy.exe" <<'PROBE'
 #!/usr/bin/env bash
 echo run >> "$HOME/calls"
-[[ $# == 0 && ! -v NO_COLOR ]] || exit 1
+[[ $# == 1 && $1 == --startup && ! -v NO_COLOR ]] || exit 1
+printf '\033[1;36mSUMMARY\033[0m\n'
 printf '\033[1;36mDASHBOARD\033[0m\n'
 PROBE
+unset COMPUTER_MUMMY_SHOW_SUMMARY
+hook="$HOME/.local/share/computer_mummy/startup.bash"
 for i in 1 2; do
-    NO_COLOR=1 source "$HOME/.local/share/computer_mummy/startup.bash" > "$HOME/report$i"
+    NO_COLOR=1 source "$hook" > "$HOME/report$i"
 done
 grep -Fx DASHBOARD "$HOME/report1"
-cmp "$HOME/report1" "$HOME/report2"
+test "$(wc -l < "$HOME/report1")" -eq 2
+test "$(cat "$HOME/report2")" == SUMMARY
+test "$(wc -l < "$HOME/report2")" -eq 1
 unset NO_COLOR
-source "$HOME/.local/share/computer_mummy/startup.bash" > "$HOME/color"
-grep -Fx $'\033[1;36mDASHBOARD\033[0m' "$HOME/color"
+source "$hook" > "$HOME/color"
+grep -Fx $'\033[1;36mSUMMARY\033[0m' "$HOME/color"
+COMPUTER_MUMMY_SHOW_SUMMARY=0
+source "$hook" > "$HOME/quiet"
+test ! -s "$HOME/quiet"
 test "$(wc -l < "$HOME/calls")" -eq 1
+
+# An older cache must still trigger a fresh Dashboard even in quiet mode.
+printf '2000-01-01\tSTALE\n' > "$HOME/.cache/computer_mummy/dashboard.txt"
+source "$hook" > "$HOME/new-day"
+grep -Fx $'\033[1;36mDASHBOARD\033[0m' "$HOME/new-day"
+source "$hook" > "$HOME/quiet"
+test ! -s "$HOME/quiet"
+test "$(wc -l < "$HOME/calls")" -eq 2

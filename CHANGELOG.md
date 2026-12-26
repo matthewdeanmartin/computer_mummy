@@ -2,6 +2,16 @@
 
 Changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Git Bash shows Dashboard once per local day. Later sessions reuse a single line of up to 120 characters. Set `COMPUTER_MUMMY_SHOW_SUMMARY=0` before the startup hook to silence that line.
+
+### Added
+
+- Use `--one-line` for a fresh summary on demand.
+
 ## [0.2.0] - 2026-12-26
 ### Added
 - Compare five colored terminal summaries with `--demo` and select one for live readings with `--layout`.

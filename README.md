@@ -40,7 +40,9 @@ To upgrade, rerun the installer from the new ZIP. Check the version with `comput
 
 Dashboard is the default. Use `--compact` for the original short report. Try `computer_mummy.exe --demo` to compare five colored reports with sample data. Use `--demo 3` to preview the timeline alone or `--layout 3` to see it with live readings. [Layout guide](docs/index.md#report-layouts)
 
-Open Git Bash. The first session each day takes a reading. Later sessions display the same timestamped report immediately. Nothing runs in the background. For a fresh reading, run `~/.local/bin/computer_mummy.exe`. [Managing the startup hook](docs/index.md#git-bash-startup)
+The first Git Bash session each day shows Dashboard. Later sessions show one cached line of up to 120 characters. For just the daily Dashboard, set `COMPUTER_MUMMY_SHOW_SUMMARY=0` **above the Computer Mummy hook** in `~/.bashrc`. [Startup settings](docs/index.md#git-bash-startup)
+
+Run `~/.local/bin/computer_mummy.exe` for a fresh Dashboard or add `--one-line` for a fresh summary.
 
 ## Advanced usage
 

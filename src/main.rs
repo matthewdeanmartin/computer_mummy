@@ -5,6 +5,7 @@ mod layouts;
 mod nvme;
 mod replacement;
 mod space;
+mod summary;
 mod vintage;
 
 use chrono::{DateTime, Local, Utc};
@@ -18,7 +19,7 @@ const HISTORY_LIMIT: usize = 96;
 const WEAR_SOURCE: &str = "Windows MSFT_StorageReliabilityCounter.Wear";
 const HELP: &str = "Computer Mummy
   computer_mummy [--full | --details] [--refresh] [--no-color] [--json] [--since YYYY-MM-DD]
-                 [--kind laptop|desktop] [--typical-years N] [--layout STYLE | --compact]
+                 [--kind laptop|desktop] [--typical-years N] [--layout STYLE | --compact | --one-line]
   computer_mummy --demo [STYLE] [--no-color]
   computer_mummy --space DIRECTORY [--json]
 
@@ -33,6 +34,7 @@ Free space, RAM and supported NVMe SMART readings are live.
 --layout selects a live summary. Use 1 dashboard, 2 ledger, 3 timeline,
          4 watchlist or 5 memento. Dashboard is the default.
 --compact shows the original short report.
+--one-line shows a fresh reading in at most 120 characters.
 --version prints the installed version.";
 
 fn main() -> ExitCode {
@@ -55,6 +57,8 @@ fn run() -> io::Result<()> {
     let today = Local::now().date_naive();
     let mut demo = false;
     let mut compact = false;
+    let mut one_line = false;
+    let mut startup = false;
     let mut layout = None;
     let mut args = env::args().skip(1).peekable();
     while let Some(arg) = args.next() {
@@ -64,6 +68,9 @@ fn run() -> io::Result<()> {
                 return Ok(());
             }
             "--compact" => compact = true,
+            "--one-line" => one_line = true,
+            // The Git Bash hook requests both formats in a single process.
+            "--startup" => startup = true,
             "--demo" if !demo => {
                 demo = true;
                 if layout.is_none()
@@ -116,6 +123,17 @@ fn run() -> io::Result<()> {
                 )));
             }
         }
+    }
+    if (one_line || startup)
+        && (demo
+            || compact
+            || full
+            || json
+            || layout.is_some()
+            || root.is_some()
+            || (one_line && startup))
+    {
+        return Err(io::Error::other("choose one output format"));
     }
     if demo {
         if compact
@@ -199,11 +217,14 @@ fn run() -> io::Result<()> {
         current: &current,
         previous: state.history.last(),
     };
+    if startup || one_line {
+        println!("{}", summary::render(&report, color));
+    }
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else if full || compact {
         report.print(full, color, &state.history);
-    } else {
+    } else if !one_line {
         let layout = layout.unwrap_or(layouts::Layout::Dashboard);
         print!("{}", layouts::live(&report, layout, color));
     }
