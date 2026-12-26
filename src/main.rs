@@ -1,4 +1,6 @@
 mod dates;
+#[cfg(windows)]
+mod nvme;
 mod space;
 
 use chrono::{DateTime, Local, NaiveDate, Utc};
@@ -14,7 +16,7 @@ const HELP: &str = "Computer Mummy
   computer_mummy [--full | --details] [--refresh] [--no-color] [--json]
   computer_mummy --space DIRECTORY [--json]
 
-Free space and RAM are always live. --full adds CPU, memory and recent samples.
+Free space, RAM and supported NVMe SMART readings are live. --full adds details and recent samples.
 --refresh probes hardware including Windows wear counters (cached for 12 hours).
 --space ranks directory entries and large files by logical size. It can take minutes.";
 
@@ -89,7 +91,7 @@ fn run() -> io::Result<()> {
     let now = Utc::now().timestamp();
     if refresh
         || !state.hardware.as_ref().is_some_and(|h| {
-            fresh(h.generated_at, now) && (!full || !cfg!(windows) || h.wear_source.is_some())
+            fresh(h.generated_at, now) && (!full || !cfg!(windows) || h.memory_modules.is_some())
         })
     {
         state.hardware = Some(Hardware::probe(refresh || full));
@@ -147,6 +149,28 @@ struct Hardware {
     windows_installed: Option<String>,
     wear_source: Option<String>,
     wear: Vec<Wear>,
+    memory_modules: Option<Vec<MemoryModule>>,
+    whea: Option<Whea>,
+}
+
+#[derive(Deserialize, Default)]
+struct Diagnostics {
+    wear: Vec<Wear>,
+    memory_modules: Option<Vec<MemoryModule>>,
+    whea: Option<Whea>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct MemoryModule {
+    manufacturer: String,
+    part_number: String,
+    capacity_bytes: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Whea {
+    since: i64,
+    events: u64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -156,10 +180,15 @@ struct Wear {
 }
 
 impl Hardware {
-    fn probe(check_wear: bool) -> Self {
+    fn probe(detailed: bool) -> Self {
         let mut system = System::new();
         system.refresh_cpu_list(CpuRefreshKind::nothing());
-        let check_wear = check_wear && cfg!(windows);
+        let detailed = detailed && cfg!(windows);
+        let diagnostics = if detailed {
+            read_diagnostics()
+        } else {
+            Diagnostics::default()
+        };
         Self {
             generated_at: Utc::now().timestamp(),
             host_name: System::host_name(),
@@ -172,24 +201,20 @@ impl Hardware {
             physical_cores: System::physical_core_count(),
             bios_release: dates::read_bios_date().map(|d| d.to_string()),
             windows_installed: dates::read_install_date().map(|d| d.to_string()),
-            wear_source: check_wear.then(|| WEAR_SOURCE.into()),
-            wear: if check_wear { read_wear() } else { vec![] },
+            wear_source: detailed.then(|| WEAR_SOURCE.into()),
+            wear: diagnostics.wear,
+            memory_modules: diagnostics.memory_modules,
+            whea: diagnostics.whea,
         }
     }
 }
 
 #[cfg(windows)]
-fn read_wear() -> Vec<Wear> {
+fn read_diagnostics() -> Diagnostics {
     use std::os::windows::process::CommandExt;
-    // Keep physical device IDs separate from volume letters. Missing is distinct from 0%.
-    let script = r#"
-        $rows = Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_StorageReliabilityCounter -OperationTimeoutSec 5 -ErrorAction Stop |
-            Where-Object { $null -ne $_.Wear } |
-            ForEach-Object { @{device_id=[string]$_.DeviceId; percent=$_.Wear} }
-        ConvertTo-Json -InputObject @($rows) -Compress
-    "#;
+    let script = include_str!("diagnostics.ps1");
     let Some(root) = env::var_os("SystemRoot") else {
-        return vec![];
+        return Diagnostics::default();
     };
     std::process::Command::new(
         PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
@@ -204,8 +229,8 @@ fn read_wear() -> Vec<Wear> {
 }
 
 #[cfg(not(windows))]
-fn read_wear() -> Vec<Wear> {
-    vec![]
+fn read_diagnostics() -> Diagnostics {
+    Diagnostics::default()
 }
 
 #[derive(Serialize, Deserialize)]
@@ -214,6 +239,9 @@ struct Sample {
     ram_used_bytes: u64,
     ram_total_bytes: u64,
     volumes: Vec<Volume>,
+    #[cfg(windows)]
+    #[serde(default)]
+    nvme: Vec<nvme::Drive>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -258,6 +286,8 @@ impl Sample {
             generated_at: Utc::now().timestamp(),
             ram_used_bytes: system.used_memory(),
             ram_total_bytes: system.total_memory(),
+            #[cfg(windows)]
+            nvme: nvme::read(&volumes),
             volumes,
         }
     }
@@ -355,21 +385,28 @@ impl Report<'_> {
             date(&hw.bios_release, full),
             date(&hw.windows_installed, full)
         );
-        if hw.wear.is_empty() {
-            let hint = if cfg!(windows) && hw.wear_source.is_none() {
-                " (run --refresh to check)"
-            } else {
-                ""
-            };
-            println!("SSD wear: unavailable{hint} · Hardware lifespan: unknown");
-        } else {
-            for w in &hw.wear {
-                println!(
-                    "Physical device {} wear: {}% ({WEAR_SOURCE})",
-                    w.device_id, w.percent
-                );
+        #[cfg(windows)]
+        for drive in &now.nvme {
+            drive.print(full);
+        }
+        #[cfg(windows)]
+        let native = !now.nvme.is_empty();
+        #[cfg(not(windows))]
+        let native = false;
+        for w in &hw.wear {
+            #[cfg(windows)]
+            if now.nvme.iter().any(|d| d.number.to_string() == w.device_id) {
+                continue;
             }
-            println!("Hardware lifespan: unknown");
+            println!(
+                "Physical device {} wear: {}% ({WEAR_SOURCE})",
+                w.device_id, w.percent
+            );
+        }
+        if full && !native && hw.wear.is_empty() {
+            println!(
+                "No drive wear reading returned. Some controllers or Windows permissions restrict SMART access."
+            );
         }
         if !full {
             return;
@@ -392,6 +429,21 @@ impl Report<'_> {
             gib(now.ram_used_bytes),
             gib(now.ram_total_bytes)
         );
+        for module in hw.memory_modules.iter().flatten() {
+            println!(
+                "  {:.0} GiB · {} {}",
+                gib(module.capacity_bytes),
+                module.manufacturer,
+                module.part_number
+            );
+        }
+        if let Some(log) = &hw.whea {
+            println!(
+                "Windows hardware log: {} WHEA events since {} (at hardware check)",
+                log.events,
+                timestamp(log.since)
+            );
+        }
         for v in &now.volumes {
             if let Some(n) = v.pagefile_bytes {
                 println!("{} pagefile.sys: {:.1} GiB allocated", v.label(), gib(n));
@@ -438,6 +490,8 @@ mod tests {
             ram_used_bytes: 0,
             ram_total_bytes: 0,
             volumes: vec![],
+            #[cfg(windows)]
+            nvme: vec![],
         };
         let mut v = Volume {
             mount: r"C:\".into(),

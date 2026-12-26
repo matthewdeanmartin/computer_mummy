@@ -12,3 +12,6 @@ sysinfo = "0.38.4"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl",
+] }
