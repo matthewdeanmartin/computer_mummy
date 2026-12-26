@@ -7,6 +7,12 @@ Changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 ### Added
 
 - Compare five colored terminal summaries with `--demo` and select one for live readings with `--layout`.
+- Check the installed version with `--version`.
+
+### Changed
+
+- Dashboard is now the default. It highlights replacement timing, free space, drive health and RAM. Use `--compact` for the original short report.
+- Git Bash reuses one daily Dashboard reading across color and plain-text sessions. After extracting the new ZIP, rerun `bash scripts/install-bashrc.sh` in Git Bash to upgrade.
 
 ## [0.1.0] - 2026-12-26
 ### Added

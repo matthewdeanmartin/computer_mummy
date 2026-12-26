@@ -68,8 +68,21 @@ fn colors_are_optional_and_low_space_has_a_text_label() {
 }
 
 #[test]
+fn version_matches_the_cargo_package() {
+    let out = cli().arg("--version").output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim(),
+        concat!("Computer Mummy ", env!("CARGO_PKG_VERSION"))
+    );
+}
+
+#[test]
 fn incompatible_or_unknown_options_fail_before_collecting_data() {
     for args in [
+        ["--compact", "--demo"],
+        ["--compact", "--full"],
+        ["--compact", "--json"],
         ["--demo", "6"],
         ["--demo", "--refresh"],
         ["--demo", "--full"],

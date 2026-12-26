@@ -3,15 +3,25 @@
 A daily *memento mori* for your Windows PC. Open Git Bash to see when you might need a replacement, how much disk space you have left and whether your SSD has anything alarming to say.
 
 ```text
-As of 2026-12-26 08:15
-💀 Computer Mummy
-Plan for replacement around Dec 2028* · Median time left: 2 years
-Middle 50% of replacement dates: Oct 2027 to Sep 2030
-Built 2019-03-29 (Lenovo factory record) · Age used for forecast: 7.7 years
-C: 52.0 GiB free of 462.9 GiB · +1.8 GiB free since last run
-E: 195.1 GiB free of 486.8 GiB
-NVMe SMART (C: E:) · 5% endurance used · 0 media errors · no critical warnings
-* Replacement timing is a planning estimate. Hardware may last longer or fail sooner.
+As of 2026-12-31 08:15
+💀 Computer Mummy     DASHBOARD
+╭────────────────────────────────┬───────────────────────────────╮
+│  REPLACE AROUND *              │  MEDIAN TIME LEFT             │
+│  Dec 2028                      │  2 years                      │
+╰────────────────────────────────┴───────────────────────────────╯
+  Middle 50%           Oct 2027  →  Sep 2030
+  7.8 years old   ·   Built 2019-04-01 (factory record)
+
+  FREE SPACE                              Δ since last run
+  C:  █░░░░░░░░░░░░░    40.0/465.0 GiB     -12.0 GiB   LOW
+      ↳ page file +4.0 GiB since last run
+  E:  ██████░░░░░░░░   204.0/500.0 GiB      +3.0 GiB   OK
+
+  HARDWARE
+  NVMe C: E:   5% endurance used   0 media errors   no critical warnings
+  RAM   12.0 of 32.0 GiB in use
+──────────────────────────────────────────────────────────────────
+  * Rough planning estimate. Hardware may fail sooner or last longer.
 ```
 
 [Product page](https://matthewdeanmartin.github.io/computer_mummy/) · [User guide](docs/index.md) · [Contributing](CONTRIBUTING.md)
@@ -24,11 +34,11 @@ NVMe SMART (C: E:) · 5% endurance used · 0 media errors · no critical warning
 bash scripts/install-bashrc.sh
 ```
 
-If no ZIP is published yet, [build from source](docs/development.md). No administrator access is needed.
+To upgrade, rerun the installer from the new ZIP. Check the version with `computer_mummy.exe --version`. You can also [build from source](docs/development.md).
 
 ## Usage
 
-Try `computer_mummy.exe --demo` to compare five colored reports with sample data. Use `--demo 3` to preview the timeline alone or `--layout 3` to see it with live readings. [Layout guide](docs/index.md#report-layouts)
+Dashboard is the default. Use `--compact` for the original short report. Try `computer_mummy.exe --demo` to compare five colored reports with sample data. Use `--demo 3` to preview the timeline alone or `--layout 3` to see it with live readings. [Layout guide](docs/index.md#report-layouts)
 
 Open Git Bash. The first session each day takes a reading. Later sessions display the same timestamped report immediately. Nothing runs in the background. For a fresh reading, run `~/.local/bin/computer_mummy.exe`. [Managing the startup hook](docs/index.md#git-bash-startup)
 

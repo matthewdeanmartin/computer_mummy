@@ -10,19 +10,19 @@ Download the Windows x64 ZIP and its SHA-256 file from [Releases](https://github
 Get-FileHash .\computer_mummy-*-windows-x86_64.zip -Algorithm SHA256
 ```
 
-Open the extracted folder in PowerShell and run `.\computer_mummy.exe --full`. Check the age source and the detected computer type. If you know the purchase date, try `.\computer_mummy.exe --since 2019-06-01`. If there is no published binary yet, [build from source](development.md).
+Open the extracted folder in PowerShell and run `.\computer_mummy.exe` for Dashboard. Use `--full` to check the age source and detected computer type. If you know the purchase date, try `.\computer_mummy.exe --since 2019-06-01`. You can also [build from source](development.md).
 
 ## Git Bash startup
 
 In Git Bash, run `bash scripts/install-bashrc.sh` from the extracted directory or a release build of the repository. The installer copies the executable to `~/.local/bin` and the script to `~/.local/share/computer_mummy`. It adds a guarded line to `~/.bashrc`. Rerun it to upgrade.
 
-The first interactive shell each local calendar day runs the compact report. Later shells display the timestamped snapshot in `~/.cache/computer_mummy/startup.txt` using Bash built-ins. No directory scan runs at startup. For a live reading, run `~/.local/bin/computer_mummy.exe`. Manual readings leave the daily snapshot unchanged. Delete the snapshot to force a fresh report next session.
+The first interactive shell each local calendar day runs Dashboard. Later shells display the timestamped snapshot in `~/.cache/computer_mummy/dashboard.txt` using Bash built-ins. Set `NO_COLOR` before the hook to suppress color. No directory scan runs at startup. For a live reading, run `~/.local/bin/computer_mummy.exe`. Manual readings leave the daily snapshot unchanged. Delete the snapshot to force a fresh report next session.
 
 To disable it, remove the Computer Mummy comment and hook from `~/.bashrc`. To uninstall, also remove the installed executable, its startup script and the Computer Mummy cache. See [local state](diagnostics.md#report-behavior) for the separate Windows history.
 
 ## Report layouts
 
-Run `./computer_mummy.exe --demo` to compare five layouts for the same fictional laptop. No hardware probe runs and no history is saved. For one example, try `--demo 3` or `--demo timeline`. For live data, use `--layout 3` or `--layout timeline`. Omit the option for the original compact report.
+Dashboard is the default. Run `./computer_mummy.exe --demo` to compare five layouts for the same fictional laptop. No hardware probe runs and no history is saved. For one example, try `--demo 3` or `--demo timeline`. For live data, use `--layout 3` or `--layout timeline`. Use `--compact` for the original short report.
 
 | Number | Name | What stands out |
 | --- | --- | --- |
@@ -39,6 +39,8 @@ The bars show the **free** share of each volume. LOW means under 10% free. A das
 | Option | Effect |
 | --- | --- |
 | `--demo [STYLE]` | Preview one or all summaries using sample data. |
+| `--compact` | Show the original short report. |
+| `--version` or `-V` | Print the installed version. |
 | `--layout STYLE` | Pick a live summary by name or number. Use separately from `--full`, `--json` and `--space`. |
 | `--full` or `--details` | Include parts, component risk, history and Windows counters. |
 | `--refresh` | Refresh cached hardware information. Use after a hardware change. |

@@ -18,7 +18,7 @@ const HISTORY_LIMIT: usize = 96;
 const WEAR_SOURCE: &str = "Windows MSFT_StorageReliabilityCounter.Wear";
 const HELP: &str = "Computer Mummy
   computer_mummy [--full | --details] [--refresh] [--no-color] [--json] [--since YYYY-MM-DD]
-                 [--kind laptop|desktop] [--typical-years N] [--layout STYLE]
+                 [--kind laptop|desktop] [--typical-years N] [--layout STYLE | --compact]
   computer_mummy --demo [STYLE] [--no-color]
   computer_mummy --space DIRECTORY [--json]
 
@@ -31,7 +31,9 @@ Free space, RAM and supported NVMe SMART readings are live.
 --space ranks directory entries and large files by logical size. It can take minutes.
 --demo previews all five layouts or one STYLE using sample data only.
 --layout selects a live summary. Use 1 dashboard, 2 ledger, 3 timeline,
-         4 watchlist or 5 memento. Omit for the original report.";
+         4 watchlist or 5 memento. Dashboard is the default.
+--compact shows the original short report.
+--version prints the installed version.";
 
 fn main() -> ExitCode {
     match run() {
@@ -52,10 +54,16 @@ fn run() -> io::Result<()> {
     let mut typical = None;
     let today = Local::now().date_naive();
     let mut demo = false;
+    let mut compact = false;
     let mut layout = None;
     let mut args = env::args().skip(1).peekable();
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--version" | "-V" => {
+                println!("Computer Mummy {}", env!("CARGO_PKG_VERSION"));
+                return Ok(());
+            }
+            "--compact" => compact = true,
             "--demo" if !demo => {
                 demo = true;
                 if layout.is_none()
@@ -110,7 +118,8 @@ fn run() -> io::Result<()> {
         }
     }
     if demo {
-        if full
+        if compact
+            || full
             || json
             || refresh
             || root.is_some()
@@ -124,6 +133,11 @@ fn run() -> io::Result<()> {
         }
         print!("{}", layouts::demo(layout, color));
         return Ok(());
+    }
+    if compact && (layout.is_some() || json || full || root.is_some()) {
+        return Err(io::Error::other(
+            "use --compact separately from --layout, --json, --full and --space",
+        ));
     }
     if layout.is_some() && (json || full || root.is_some()) {
         return Err(io::Error::other(
@@ -187,10 +201,11 @@ fn run() -> io::Result<()> {
     };
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
-    } else if let Some(layout) = layout {
-        print!("{}", layouts::live(&report, layout, color));
-    } else {
+    } else if full || compact {
         report.print(full, color, &state.history);
+    } else {
+        let layout = layout.unwrap_or(layouts::Layout::Dashboard);
+        print!("{}", layouts::live(&report, layout, color));
     }
     state.history.push(current);
     state

@@ -16,7 +16,7 @@ CPU launch dates and RAM datasheets can date a design. They cannot establish whe
 
 ## Report behavior
 
-- Each report reads live free space and memory. The compact view flags volumes below 10% free and shows changes of at least 1 GiB since the previous report for the same mount and capacity.
+- Each report reads live free space and memory. Dashboard flags volumes below 10% free and shows changes of at least 1 GiB since the previous report for the same mount and capacity.
 - `--full` (also `--details`) adds hardware details, visible Windows paging and hibernation files, and the last six observations with local times. The page file figure is file size, not current usage.
 - `--refresh` rebuilds the hardware cache, including a PowerShell probe for Windows wear counters, memory modules and hardware events. A full report also runs this probe on cache miss. Ordinary startup skips PowerShell. [Windows wear counters](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-storagereliabilitycounter#properties) provide a fallback when native SMART readings are missing. Access and device support vary.
 - `--json` includes `replacement.median_years_remaining`, the 25th and 75th percentiles, and calendar months. The whole `replacement` object is null if the machine's age is missing. The separate `forecast` object has component probabilities in the order specified by `horizons_years` and source URLs. The obsolete `forecast.median_years_to_first_failure` field has been removed. With `--space`, JSON contains the directory scan instead.

@@ -30,8 +30,9 @@ p { max-width:65ch }
 .bar i+i { background:#ffecad }
 .bar i:last-of-type { background:#92e8be }
 .bar span { margin-left:10px }
-pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; padding:clamp(18px,3vw,40px); font:clamp(13px,1.42vw,17px)/1.75 Consolas,monospace }
+pre { overflow-x:auto; margin:0; padding:clamp(18px,3vw,40px); font:clamp(13px,1.42vw,17px)/1.4 Consolas,monospace }
 strong { color:#a0f1c8 }
+.low { color:var(--orange) }
 .dim { color:#c0ceca }
 .columns { display:grid; gap:5%; grid-template-columns:repeat(3,1fr) }
 article a,footer a { color:var(--green) }
