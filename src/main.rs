@@ -1,5 +1,6 @@
 mod dates;
 mod forecast;
+mod layouts;
 #[cfg(windows)]
 mod nvme;
 mod replacement;
@@ -17,7 +18,8 @@ const HISTORY_LIMIT: usize = 96;
 const WEAR_SOURCE: &str = "Windows MSFT_StorageReliabilityCounter.Wear";
 const HELP: &str = "Computer Mummy
   computer_mummy [--full | --details] [--refresh] [--no-color] [--json] [--since YYYY-MM-DD]
-                 [--kind laptop|desktop] [--typical-years N]
+                 [--kind laptop|desktop] [--typical-years N] [--layout STYLE]
+  computer_mummy --demo [STYLE] [--no-color]
   computer_mummy --space DIRECTORY [--json]
 
 The headline estimates time to replacement. --full also shows component failure risks.
@@ -26,7 +28,10 @@ Free space, RAM and supported NVMe SMART readings are live.
 --since sets the machine's in-service date for this forecast only.
 --kind overrides Windows platform detection for this run.
 --typical-years sets the median total time you keep a new machine, in years.
---space ranks directory entries and large files by logical size. It can take minutes.";
+--space ranks directory entries and large files by logical size. It can take minutes.
+--demo previews all five layouts or one STYLE using sample data only.
+--layout selects a live summary. Use 1 dashboard, 2 ledger, 3 timeline,
+         4 watchlist or 5 memento. Omit for the original report.";
 
 fn main() -> ExitCode {
     match run() {
@@ -46,9 +51,22 @@ fn run() -> io::Result<()> {
     let mut kind = None;
     let mut typical = None;
     let today = Local::now().date_naive();
-    let mut args = env::args().skip(1);
+    let mut demo = false;
+    let mut layout = None;
+    let mut args = env::args().skip(1).peekable();
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--demo" if !demo => {
+                demo = true;
+                if layout.is_none()
+                    && let Some(value) = args.next_if(|s| !s.starts_with('-'))
+                {
+                    layout = Some(layouts::Layout::parse(&value)?);
+                }
+            }
+            "--layout" if layout.is_none() => {
+                layout = Some(layouts::Layout::parse(&args.next().unwrap_or_default())?);
+            }
             "--refresh" => refresh = true,
             "--json" => json = true,
             "--full" | "--details" => full = true,
@@ -90,6 +108,27 @@ fn run() -> io::Result<()> {
                 )));
             }
         }
+    }
+    if demo {
+        if full
+            || json
+            || refresh
+            || root.is_some()
+            || since.is_some()
+            || kind.is_some()
+            || typical.is_some()
+        {
+            return Err(io::Error::other(
+                "use --demo [STYLE] with only --no-color or --layout",
+            ));
+        }
+        print!("{}", layouts::demo(layout, color));
+        return Ok(());
+    }
+    if layout.is_some() && (json || full || root.is_some()) {
+        return Err(io::Error::other(
+            "--layout is for summaries. Omit --json, --full and --space.",
+        ));
     }
     if let Some(path) = root {
         if full || refresh || since.is_some() || kind.is_some() || typical.is_some() {
@@ -148,6 +187,8 @@ fn run() -> io::Result<()> {
     };
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
+    } else if let Some(layout) = layout {
+        print!("{}", layouts::live(&report, layout, color));
     } else {
         report.print(full, color, &state.history);
     }
@@ -342,25 +383,29 @@ impl Volume {
     fn label(&self) -> &str {
         self.mount.strip_suffix('\\').unwrap_or(&self.mount)
     }
-    fn change(&self, previous: Option<&Sample>) -> String {
-        let Some(old) = previous.and_then(|s| {
+    fn changes(&self, previous: Option<&Sample>) -> Option<(f64, Option<f64>)> {
+        let old = previous.and_then(|s| {
             s.volumes
                 .iter()
                 .find(|v| v.mount == self.mount && v.total_bytes == self.total_bytes)
-        }) else {
+        })?;
+        if self.free_bytes.abs_diff(old.free_bytes) < GIB {
+            return None;
+        }
+        let page = self
+            .pagefile_bytes
+            .zip(old.pagefile_bytes)
+            .filter(|(n, p)| n.abs_diff(*p) >= GIB)
+            .map(|(n, p)| gib(n) - gib(p));
+        Some((gib(self.free_bytes) - gib(old.free_bytes), page))
+    }
+    fn change(&self, previous: Option<&Sample>) -> String {
+        let Some((free, page)) = self.changes(previous) else {
             return String::new();
         };
-        if self.free_bytes.abs_diff(old.free_bytes) < GIB {
-            return String::new();
-        }
-        let mut change = format!(
-            " · {:+.1} GiB free since last run",
-            gib(self.free_bytes) - gib(old.free_bytes)
-        );
-        if let (Some(n), Some(p)) = (self.pagefile_bytes, old.pagefile_bytes)
-            && n.abs_diff(p) >= GIB
-        {
-            change.push_str(&format!(" · page file {:+.1} GiB", gib(n) - gib(p)));
+        let mut change = format!(" · {free:+.1} GiB free since last run");
+        if let Some(delta) = page {
+            change.push_str(&format!(" · page file {delta:+.1} GiB"));
         }
         change
     }

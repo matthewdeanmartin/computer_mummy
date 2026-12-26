@@ -2,6 +2,12 @@
 
 Changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Compare five colored terminal summaries with `--demo` and select one for live readings with `--layout`.
+
 ## [0.1.0] - 2026-12-26
 ### Added
 - Plan for replacement based on computer type, estimated age and continued use.

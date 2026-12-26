@@ -112,6 +112,14 @@ fn duration(years: f64) -> String {
 }
 
 impl Plan {
+    pub(crate) fn summary(&self) -> (String, String, String, String) {
+        (
+            display_month(&self.p25_month),
+            display_month(&self.median_month),
+            display_month(&self.p75_month),
+            duration(self.median_years_remaining),
+        )
+    }
     pub fn new(today: NaiveDate, age: f64, kind: Option<Kind>, typical: Option<f64>) -> Self {
         let (kind, source) = if let Some(kind) = kind {
             (kind, "--kind")

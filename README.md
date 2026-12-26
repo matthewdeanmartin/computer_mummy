@@ -28,6 +28,8 @@ If no ZIP is published yet, [build from source](docs/development.md). No adminis
 
 ## Usage
 
+Try `computer_mummy.exe --demo` to compare five colored reports with sample data. Use `--demo 3` to preview the timeline alone or `--layout 3` to see it with live readings. [Layout guide](docs/index.md#report-layouts)
+
 Open Git Bash. The first session each day takes a reading. Later sessions display the same timestamped report immediately. Nothing runs in the background. For a fresh reading, run `~/.local/bin/computer_mummy.exe`. [Managing the startup hook](docs/index.md#git-bash-startup)
 
 ## Advanced usage

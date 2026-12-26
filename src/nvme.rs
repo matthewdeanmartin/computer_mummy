@@ -14,7 +14,7 @@ use windows_sys::Win32::{
 pub struct Drive {
     pub number: u32,
     pub(crate) model: String,
-    volumes: Vec<String>,
+    pub(crate) volumes: Vec<String>,
     pub(crate) smart: Smart,
 }
 

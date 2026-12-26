@@ -20,10 +20,26 @@ The first interactive shell each local calendar day runs the compact report. Lat
 
 To disable it, remove the Computer Mummy comment and hook from `~/.bashrc`. To uninstall, also remove the installed executable, its startup script and the Computer Mummy cache. See [local state](diagnostics.md#report-behavior) for the separate Windows history.
 
+## Report layouts
+
+Run `./computer_mummy.exe --demo` to compare five layouts for the same fictional laptop. No hardware probe runs and no history is saved. For one example, try `--demo 3` or `--demo timeline`. For live data, use `--layout 3` or `--layout timeline`. Omit the option for the original compact report.
+
+| Number | Name | What stands out |
+| --- | --- | --- |
+| 1 | `dashboard` | Replacement month and median time left in a box above free-space bars |
+| 2 | `ledger` | Volume sizes, free percentages and changes in a table |
+| 3 | `timeline` | Dates when 25%, 50% and 75% of similar machines have been replaced |
+| 4 | `watchlist` | Low space, recent changes and a command to investigate |
+| 5 | `memento` | A pixel skull alongside the replacement estimate |
+
+The bars show the **free** share of each volume. LOW means under 10% free. A dash in the change column means there is no comparable previous sample or the difference is below 1 GiB. Additional volumes or hardware alerts can extend the report. Color is optional.
+
 ## Command reference
 
 | Option | Effect |
 | --- | --- |
+| `--demo [STYLE]` | Preview one or all summaries using sample data. |
+| `--layout STYLE` | Pick a live summary by name or number. Use separately from `--full`, `--json` and `--space`. |
 | `--full` or `--details` | Include parts, component risk, history and Windows counters. |
 | `--refresh` | Refresh cached hardware information. Use after a hardware change. |
 | `--since YYYY-MM-DD` | Use a known start date for all parts for this run. |

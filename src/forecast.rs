@@ -71,7 +71,7 @@ pub struct Forecast {
     any_failure_probability: [f64; 3],
     pub age_years: Option<f64>,
     components: Vec<Part>,
-    age_basis: String,
+    pub(crate) age_basis: String,
     shape: f64,
     posterior_mean_frailty: f64,
     pub alerts: Vec<String>,
