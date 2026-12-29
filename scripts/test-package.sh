@@ -28,6 +28,7 @@ PROBE
 unset COMPUTER_MUMMY_SHOW_SUMMARY
 hook="$HOME/.local/share/computer_mummy/startup.bash"
 for i in 1 2; do
+    # shellcheck source=/dev/null
     NO_COLOR=1 source "$hook" > "$HOME/report$i"
 done
 grep -Fx DASHBOARD "$HOME/report1"
@@ -35,17 +36,21 @@ test "$(wc -l < "$HOME/report1")" -eq 2
 test "$(cat "$HOME/report2")" == SUMMARY
 test "$(wc -l < "$HOME/report2")" -eq 1
 unset NO_COLOR
+# shellcheck source=/dev/null
 source "$hook" > "$HOME/color"
 grep -Fx $'\033[1;36mSUMMARY\033[0m' "$HOME/color"
-COMPUTER_MUMMY_SHOW_SUMMARY=0
+export COMPUTER_MUMMY_SHOW_SUMMARY=0
+# shellcheck source=/dev/null
 source "$hook" > "$HOME/quiet"
 test ! -s "$HOME/quiet"
 test "$(wc -l < "$HOME/calls")" -eq 1
 
 # An older cache must still trigger a fresh Dashboard even in quiet mode.
 printf '2000-01-01\tSTALE\n' > "$HOME/.cache/computer_mummy/dashboard.txt"
+# shellcheck source=/dev/null
 source "$hook" > "$HOME/new-day"
 grep -Fx $'\033[1;36mDASHBOARD\033[0m' "$HOME/new-day"
+# shellcheck source=/dev/null
 source "$hook" > "$HOME/quiet"
 test ! -s "$HOME/quiet"
 test "$(wc -l < "$HOME/calls")" -eq 2

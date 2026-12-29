@@ -14,8 +14,7 @@ concurrency:
 
 jobs:
   test:
-    # actionlint 1.7.12 requires ./ for local workflows at the caller's commit.
-    uses: ./.github/workflows/windows.yml # zizmor: ignore[self-repository]
+    uses: $/.github/workflows/windows.yml
     with:
       commit: ${{ github.sha }}
   documentation:

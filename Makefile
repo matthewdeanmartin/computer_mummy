@@ -68,9 +68,13 @@ docs:
 web-test:
 	$(PYTHON) scripts/check_site.py
 
+# actionlint 1.7.12 rejects GitHub's $/ same-repo syntax, so it reads a copy using ./ instead.
+# Drop the sed once https://github.com/rhysd/actionlint/issues/711 ships.
 lint-actions:
-	go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 $(wildcard .github/workflows/*.yml)
-	$(TOOLS) zizmor --offline --min-confidence medium .github/workflows
+	@for f in .github/workflows/*.yml; do \
+		sed 's#uses: \$$/#uses: ./#' "$$f" | go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -stdin-filename "$$f" - || exit 1; \
+	done
+	$(TOOLS) zizmor --offline .github/workflows
 
 actions-lock:
 	gh actions-lock --no-interactive
